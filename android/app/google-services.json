@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "63407576857",
+    "project_id": "panificadosdonjose-c867f",
+    "storage_bucket": "panificadosdonjose-c867f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:63407576857:android:f5915e3005a0c2c25d5788",
+        "android_client_info": {
+          "package_name": "com.example.don_jose"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAYj0yf0K6YIjcaEDqXBJ_KhXdtlDwaXlg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

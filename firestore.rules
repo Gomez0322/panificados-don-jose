@@ -1,0 +1,248 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    function accessPath(uid) {
+      return /databases/$(database)/documents/user_access/$(uid);
+    }
+
+    function ownsClient(clientId) {
+      return signedIn()
+        && exists(accessPath(request.auth.uid))
+        && get(accessPath(request.auth.uid)).data.clientId == clientId;
+    }
+
+    function ownsOrder(orderId) {
+      return signedIn()
+        && orderId is string
+        && exists(/databases/$(database)/documents/pedidos/$(orderId))
+        && ownsClient(
+          get(/databases/$(database)/documents/pedidos/$(orderId)).data.clienteId
+        );
+    }
+
+    function ownsOrderDetail(orderId, clientId) {
+      return signedIn()
+        && orderId is string
+        && clientId is string
+        && exists(/databases/$(database)/documents/pedidos/$(orderId))
+        && get(/databases/$(database)/documents/pedidos/$(orderId)).data.clienteId
+          == clientId
+        && ownsClient(clientId);
+    }
+
+    function ownsInvoiceDetail(invoiceId, clientId) {
+      return signedIn()
+        && invoiceId is string
+        && clientId is string
+        && exists(/databases/$(database)/documents/facturas/$(invoiceId))
+        && get(/databases/$(database)/documents/facturas/$(invoiceId)).data.clienteId
+          == clientId
+        && ownsClient(clientId);
+    }
+
+    function validAddress() {
+      return request.resource.data.keys().hasAll(['clienteId', 'calle', 'ciudad'])
+        && request.resource.data.keys().hasOnly([
+          'clienteId',
+          'calle',
+          'ciudad',
+          'numero',
+          'provincia',
+          'codigoPostal',
+          'referencia',
+          'principal'
+        ])
+        && request.resource.data.clienteId is string
+        && request.resource.data.calle is string
+        && request.resource.data.ciudad is string
+        && request.resource.data.calle.size() > 0
+        && request.resource.data.ciudad.size() > 0
+        && (!('principal' in request.resource.data)
+          || request.resource.data.principal is bool);
+    }
+
+    match /user_access/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /admin_allowlist/{uid} {
+      allow read, write: if false;
+    }
+
+    match /auditoria/{eventId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /usuarios/{userId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.authUid == request.auth.uid);
+      allow create, delete: if false;
+      allow update: if signedIn()
+        && resource.data.authUid == request.auth.uid
+        && request.resource.data.authUid == resource.data.authUid
+        && request.resource.data.rol == resource.data.rol
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['nombre']);
+    }
+
+    match /clientes/{clientId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.authUid == request.auth.uid);
+      allow create, delete: if false;
+      allow update: if signedIn()
+        && resource.data.authUid == request.auth.uid
+        && request.resource.data.authUid == resource.data.authUid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['nombre', 'apellido', 'telefono', 'documento']);
+    }
+
+    match /productos/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /categorias/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /stock/{stockId} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll([
+          'productoId',
+          'cantidadDisponible',
+          'cantidadReservada',
+          'ultimaActualizacion'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'productoId',
+          'cantidadDisponible',
+          'cantidadReservada',
+          'ultimaActualizacion'
+        ])
+        && request.resource.data.productoId is string
+        && request.resource.data.cantidadDisponible is int
+        && request.resource.data.cantidadDisponible >= 0
+        && request.resource.data.cantidadReservada is int
+        && request.resource.data.cantidadReservada == 0
+        && (request.resource.data.ultimaActualizacion == null
+          || request.resource.data.ultimaActualizacion is timestamp);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'cantidadDisponible',
+            'cantidadReservada',
+            'ultimaActualizacion'
+          ])
+        && request.resource.data.productoId == resource.data.productoId
+        && request.resource.data.productoId is string
+        && request.resource.data.cantidadReservada
+          == resource.data.get('cantidadReservada', 0)
+        && request.resource.data.cantidadReservada is int
+        && request.resource.data.cantidadReservada >= 0
+        && request.resource.data.cantidadDisponible is int
+        && request.resource.data.cantidadDisponible >= 0
+        && request.resource.data.cantidadDisponible
+          >= request.resource.data.cantidadReservada
+        && (!('ultimaActualizacion' in request.resource.data)
+          || request.resource.data.ultimaActualizacion == null
+          || request.resource.data.ultimaActualizacion is timestamp);
+      allow delete: if isAdmin()
+        && resource.data.get('cantidadReservada', 0) == 0;
+    }
+
+    match /metodos_pago/{methodId} {
+      allow read: if isAdmin() || resource.data.activo == true;
+      allow write: if isAdmin();
+    }
+
+    match /direcciones/{addressId} {
+      allow read: if isAdmin() || ownsClient(resource.data.clienteId);
+      allow create: if ownsClient(request.resource.data.clienteId)
+        && validAddress();
+      allow update: if ownsClient(resource.data.clienteId)
+        && request.resource.data.clienteId == resource.data.clienteId
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'calle',
+            'ciudad',
+            'numero',
+            'provincia',
+            'codigoPostal',
+            'referencia',
+            'principal'
+          ])
+        && validAddress();
+      allow delete: if ownsClient(resource.data.clienteId);
+    }
+
+    // Pedidos (incluido el sub-objeto `pago`): solo lectura para el dueño.
+    // El estado, el monto y el pago los escribe exclusivamente el Admin SDK
+    // (Cloud Functions + webhook de Mercado Pago).
+    match /pedidos/{orderId} {
+      allow read: if isAdmin() || ownsClient(resource.data.clienteId);
+      allow write: if false;
+    }
+
+    // Carrito persistido por usuario: carritos/{authUid}. Solo ids y cantidades;
+    // los precios y el stock los recalcula el backend al crear la orden.
+    match /carritos/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['items', 'updatedAt'])
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 30
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid;
+      allow list: if false;
+    }
+
+    // Registro de idempotencia de pagos de Mercado Pago: solo backend.
+    match /pagos_mercadopago/{paymentId} {
+      allow read, write: if false;
+    }
+
+    match /detalles_pedido/{detailId} {
+      allow read: if isAdmin()
+        || ownsOrderDetail(resource.data.pedidoId, resource.data.clienteId);
+      allow write: if false;
+    }
+
+    match /facturas/{invoiceId} {
+      allow read: if isAdmin() || ownsClient(resource.data.clienteId);
+      allow write: if false;
+    }
+
+    match /detalles_factura/{detailId} {
+      allow read: if isAdmin()
+        || ownsInvoiceDetail(resource.data.facturaId, resource.data.clienteId);
+      allow write: if false;
+    }
+
+    match /entregas/{deliveryId} {
+      allow read: if isAdmin() || ownsOrder(resource.data.pedidoId);
+      allow write: if false;
+    }
+
+    match /_meta/{documentId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

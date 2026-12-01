@@ -1,0 +1,29 @@
+{
+  "name": "don-jose-functions",
+  "private": true,
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "lint": "tsc --noEmit",
+    "test": "npm run build && node --test \"test/unit/**/*.test.cjs\"",
+    "test:emulator": "npm run build && firebase emulators:exec --config ../firebase.json --project demo-donjose --only auth,firestore,functions \"node --test test/callables.emulator.test.cjs && node --test test/firestore.rules.test.cjs\"",
+    "cleanup:legacy-passwords": "node lib/scripts/cleanupLegacyPasswords.js"
+  },
+  "dependencies": {
+    "@google/genai": "^3.6.1",
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/node": "^22.15.0",
+    "firebase": "^13.4.0",
+    "typescript": "^5.8.3"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.7"
+  }
+}

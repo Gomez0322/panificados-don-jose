@@ -1,0 +1,57 @@
+{
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ]
+    }
+  ],
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8085
+    },
+    "functions": {
+      "port": 5001
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4000
+    }
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "panificadosdonjose-c867f",
+          "appId": "1:63407576857:android:f5915e3005a0c2c25d5788",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "panificadosdonjose-c867f",
+          "configurations": {
+            "android": "1:63407576857:android:f5915e3005a0c2c25d5788",
+            "ios": "1:63407576857:ios:e8b6d8aa4e2012e55d5788",
+            "macos": "1:63407576857:ios:e8b6d8aa4e2012e55d5788",
+            "web": "1:63407576857:web:c6ceba91806e1ef05d5788",
+            "windows": "1:63407576857:web:14766d418a0a66f25d5788"
+          }
+        }
+      }
+    }
+  }
+}
